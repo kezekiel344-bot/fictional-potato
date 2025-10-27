@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Friendship Letter Generator 🌟</title>
+  <meta name="description" content="Generate and share a personalized friendship letter with an optional YouTube video." />
+  <style>
+    :root{
+      --bg-1: #0f1724;
+      --glass: rgba(255,255,255,0.06);
+      --glass-2: rgba(255,255,255,0.03);
+      --accent: linear-gradient(90deg,#ff9a9e,#fad0c4,#a1c4fd);
+      --muted: rgba(255,255,255,0.7);
+      --glass-border: rgba(255,255,255,0.06);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial}
+    html,body{height:100%;margin:0;background:var(--bg-1);color:#eaf2ff;overflow:hidden}
+    canvas#starfield{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;display:block}
+    #app{position:relative;z-index:2;display:flex;gap:24px;padding:28px;height:100%;align-items:center;justify-content:center}
+    .card{backdrop-filter: blur(8px) saturate(120%);background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border:1px solid var(--glass-border);box-shadow:0 8px 30px rgba(2,6,23,0.6);border-radius:14px;padding:20px;min-width:300px;max-width:520px}
+    .left-panel{flex:0 1 420px}
+    .right-panel{flex:0 1 520px;min-height:420px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+    h1{margin:0 0 8px 0;font-size:20px}
+    .muted{color:rgba(230,240,255,0.75)}
+    .small{font-size:13px}
+    label{display:block;margin:12px 0;font-size:14px}
+    input[type="text"], input:not([type]){width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:var(--glass-2);color:#fff;outline:none}
+    .row{display:flex;gap:8px;align-items:center}
+    .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    button{padding:10px 14px;border-radius:10px;border:none;background:linear-gradient(90deg,#334155,#1e293b);color:#e6f0ff;cursor:pointer}
+    button.primary{background:var(--accent);color:#102041;font-weight:600;box-shadow:0 8px 18px rgba(160,100,200,0.08)}
+    button.whatsapp{background:linear-gradient(90deg,#25D366,#128C7E);color:white}
+    button:disabled{opacity:0.5;cursor:not-allowed}
+    #previewContent{display:flex;flex-direction:column;gap:12px}
+    #videoHolder{height:260px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#081024,#031026);display:flex;align-items:center;justify-content:center}
+    #videoHolder iframe{width:100%;height:100%;border:0}
+    .letter{padding:14px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03)}
+    .letter h2{margin:0 0 8px 0;font-size:18px;color:#fff}
+    .signature{margin-top:12px;font-weight:600;color:#cde7ff}
+    #replyArea{margin-top:12px}
+    .replyBtn{padding:10px 12px;border-radius:10px;border:none;background:linear-gradient(90deg,#60e97a,#0ea45b);color:#092016;cursor:pointer;font-weight:600}
+    #emptyPreview{display:flex;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,0.6)}
+    #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;padding:10px 16px;border-radius:12px;background:rgba(0,0,0,0.6);color:white;z-index:20}
+    .hidden{display:none}
+    .sparkle{position:fixed;pointer-events:none;z-index:3;border-radius:50%;mix-blend-mode:screen;box-shadow:0 0 8px rgba(255,255,255,0.9);width:8px;height:8px;opacity:0.9}
+    @media (max-width:900px){
+      #app{flex-direction:column;padding:16px;align-items:stretch}
+      .left-panel,.right-panel{max-width:100%}
+      #videoHolder{height:220px}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  <div id="app">
+    <div class="card left-panel" id="leftPanel">
+      <h1>Friendship Letter Generator</h1>
+      <p class="muted">Create a personalized letter page and share it with a friend.</p>
+
+      <label>Your name
+        <input id="fromInput" placeholder="e.g. Ebenezer" />
+      </label>
+
+      <label>Friend's name
+        <input id="toInput" placeholder="e.g. Grace" />
+      </label>
+
+      <label>WhatsApp number (optional)
+        <input id="numInput" placeholder="Country code + number, e.g. 2547xxxxxxxx" />
+      </label>
+
+      <label>YouTube link (optional)
+        <input id="ytInput" placeholder="YouTube URL or ID" />
+      </label>
+
+      <label class="row">
+        <input id="autoplayInput" type="checkbox" />
+        <span>Autoplay video (may be muted by browser)</span>
+      </label>
+
+      <div class="actions">
+        <button id="generateBtn" class="primary">Generate Link</button>
+        <button id="copyBtn" disabled>Copy Link</button>
+        <button id="openBtn" disabled>Open Preview</button>
+        <button id="shareBtn" disabled class="whatsapp">Share on WhatsApp</button>
+      </div>
+
+      <p class="muted small">Tip: send the generated link — your friend opens it and sees a personalized message.</p>
+    </div>
+
+    <div class="card right-panel" id="rightPanel" aria-live="polite">
+      <div id="previewContent">
+        <div id="videoHolder"></div>
+        <div class="letter" id="letterCard">
+          <h2 id="greeting"></h2>
+          <p id="bodyText"></p>
+          <p class="signature" id="signature"></p>
+          <div id="replyArea"></div>
+        </div>
+      </div>
+      <div id="emptyPreview">
+        <p class="muted">Open a generated link to preview the receiver's view here.</p>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="hidden"></div>
+
+  <script>
+  (() => {
+    const $ = (sel) => document.querySelector(sel);
+    const toast = (msg, t = 2500) => {
+      const el = $('#toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._tid);
+      el._tid = setTimeout(() => el.classList.add('hidden'), t);
+    };
+    const fromInput = $('#fromInput');
+    const toInput = $('#toInput');
+    const numInput = $('#numInput');
+    const ytInput = $('#ytInput');
+    const autoplayInput = $('#autoplayInput');
+    const generateBtn = $('#generateBtn');
+    const copyBtn = $('#copyBtn');
+    const openBtn = $('#openBtn');
+    const shareBtn = $('#shareBtn');
+    const previewContent = $('#previewContent');
+    const emptyPreview = $('#emptyPreview');
+    const videoHolder = $('#videoHolder');
+    const greeting = $('#greeting');
+    const bodyText = $('#bodyText');
+    const signature = $('#signature');
+    const replyArea = $('#replyArea');
+
+    function parseQuery(search) {
+      const out = {};
+      new URLSearchParams(search).forEach((v,k)=>out[k]=v);
+      return out;
+    }
+    function extractYouTubeID(input) {
+      if (!input) return '';
+      const idMatch = input.match(/[A-Za-z0-9_-]{6,}/);
+      if (!input.includes('youtube') && !input.includes('youtu.be')) {
+        return idMatch ? idMatch[0] : input;
+      }
+      try {
+        const url = new URL(input.startsWith('http') ? input : 'https://'+input);
+        if (url.hostname.includes('youtu.be')) return url.pathname.slice(1);
+        if (url.searchParams.has('v')) return url.searchParams.get('v');
+        const p = url.pathname.split('/');
+        return p.pop() || '';
+      } catch (e) {
+        return idMatch ? idMatch[0] : input;
+      }
+    }
+    function buildURL(params) {
+      const u = new URL(window.location.href);
+      u.hash = '';
+      u.search = '';
+      const sp = new URLSearchParams();
+      Object.entries(params).forEach(([k,v]) => { if (v) sp.set(k, v); });
+      u.search = sp.toString();
+      return u.toString();
+    }
+    function enableGeneratedActions(url, params) {
+      copyBtn.disabled = false;
+      openBtn.disabled = false;
+      shareBtn.disabled = false;
+      copyBtn.dataset.url = url;
+      openBtn.dataset.url = url;
+      shareBtn.dataset.params = JSON.stringify(params);
+    }
+    function composeLetter(from, to) {
+      const openers = [`Hey ${to},`,`Dear ${to},`,`My dear ${to},`,`Hi ${to} —`];
+      const middles = [
+        `I just wanted to tell you how much your friendship means to me. Your smile brightens days and your kindness inspires me.`,
+        `Thinking of all our laughs and late-night talks — you make life richer and sweeter.`,
+        `Your support and warmth have been a gift. I appreciate how you always show up with an open heart.`,
+        `You have a special way of making ordinary moments feel unforgettable. Grateful to have you in my corner.`,
+      ];
+      const closers = [`With all my love,`,`Forever grateful,`,`Warmly,`,`Always,`];
+      const seed = (from + to).split('').reduce((s,c)=>s+c.charCodeAt(0),0);
+      const opener = openers[seed % openers.length];
+      const middle = middles[(seed+1) % middles.length];
+      const closer = closers[(seed+2) % closers.length];
+      return `${opener}\n\n${middle}\n\n${closer}`;
+    }
+    function renderPreview(params) {
+      const {from='', to='', num='', yt='', autoplay='0'} = params;
+      videoHolder.innerHTML = '';
+      if (yt) {
+        const id = extractYouTubeID(yt);
+        const sp = new URLSearchParams({rel:0,modestbranding:1,playsinline:1});
+        if (autoplay==='1'){ sp.set('autoplay','1'); sp.set('mute','1'); }
+        const src=`https://www.youtube.com/embed/${encodeURIComponent(id)}?${sp}`;
+        const iframe=document.createElement('iframe');
+        iframe.src=src;
+        iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+        iframe.allowFullscreen=true;
+        videoHolder.appendChild(iframe);
+      } else {
+        videoHolder.innerHTML='<div style="text-align:center;color:rgba(255,255,255,0.5);padding:20px">No video included</div>';
+      }
+      const f=from||'Someone', t=to||'Friend';
+      greeting.textContent=`To ${t},`;
+      bodyText.textContent=composeLetter(f,t);
+      signature.textContent=`— ${f}`;
+      replyArea.innerHTML='';
+      if(num){
+        const clean=num.replace(/[^\d+]/g,'');
+        const msg=`Hi ${f}, thank you so much for the lovely message! 💖`;
+        const btn=document.createElement('button');
+        btn.className='replyBtn';
+        btn.textContent='Reply on WhatsApp';
+        btn.onclick=()=>window.open(`https://api.whatsapp.com/send?phone=${encodeURIComponent(clean)}&text=${encodeURIComponent(msg)}`,'_blank');
+        replyArea.appendChild(btn);
+      }
+      emptyPreview.style.display='none';
+      previewContent.style.display='flex';
+    }
+
+    generateBtn.onclick=()=>{
+      const from=fromInput.value.trim(), to=toInput.value.trim(), num=numInput.value.trim(), yt=ytInput.value.trim();
+      const autoplay=autoplayInput.checked?'1':'0';
+      if(!from&&!to&&!num&&!yt){ toast('Please fill at least one field'); return; }
+      const params={from,to,num,yt:extractYouTubeID(yt)||'',autoplay};
+      const url=buildURL(params);
+      enableGeneratedActions(url,params);
+      renderPreview(params);
+      toast('Link generated — you can copy or share it');
+    };
+    copyBtn.onclick=async()=>{
+      const url=copyBtn.dataset.url;
+      if(!url)return;
+      try{await navigator.clipboard.writeText(url);toast('Link copied');}
+      catch(e){const ta=document.createElement('textarea');ta.value=url;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Link copied');}
+    };
+    openBtn.onclick=()=>{const url=openBtn.dataset.url;if(url)window.open(url,'_blank');};
+    shareBtn.onclick=()=>{
+      const p=JSON.parse(shareBtn.dataset.params||'{}');
+      const url=copyBtn.dataset.url||buildURL(p);
+      const text=`I made a friendship message for you: ${url}`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,'_blank');
+    };
+    const initial=parseQuery(location.search);
+    if(Object.keys(initial).length){
+      try{
+        const p={};Object.keys(initial).forEach(k=>p[k]=decodeURIComponent(initial[k]));
+        renderPreview(p);
+      }catch(e){renderPreview(initial);}
+    }else{
+      previewContent.style.display='none';
+      emptyPreview.style.display='flex';
+    }
+
+    const canvas=document.getElementById('starfield'),ctx=canvas.getContext('2d');
+    let W=canvas.width=innerWidth,H=canvas.height=innerHeight;
+    const stars=[],COUNT=Math.round((W*H)/6000);
+    function init(){stars.length=0;for(let i=0;i<COUNT;i++){stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.2+0.2,d:Math.random()*0.5+0.2,vx:(Math.random()-0.5)*0.05,vy:(Math.random()-0.5)*0.05});}}
+    function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;init();}
+    addEventListener('resize',resize);init();
+    function draw(){ctx.clearRect(0,0,W,H);for(const s of stars){s.x+=s.vx;s.y+=s.vy;if(s.x<0)s.x=W;if(s.x>W)s.x=0;if(s.y<0)s.y=H;if(s.y>H)s.y=0;ctx.beginPath();const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,s.r*6);g.addColorStop(0,'rgba(255,255,255,'+(0.9*s.d)+')');g.addColorStop(0.4,'rgba(185,220,255,'+(0.5*s.d)+')');g.addColorStop(1,'rgba(185,220,255,0)');ctx.fillStyle=g;ctx.arc(s.x,s.y,s.r*3,0,Math.PI*2);ctx.fill();}}
+    function loop(){draw();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+
+    function makeSparkle(x,y){const el=document.createElement('div');el.className='sparkle';el.style.left=(x-4)+'px';el.style.top=(y-4)+'px';el.style.background='radial-gradient(circle, rgba(255,255,255,1), rgba(255,200,220,0.6))';document.body.appendChild(el);const start=performance.now();const life=700+Math.random()*600;function frame(now){const t=(now-start)/life;if(t>=1){el.remove();return;}el.style.opacity=String(1-t);const s=1+t*2;el.style.transform=`scale(${s}) translateY(${-t*10}px)`;requestAnimationFrame(frame);}requestAnimationFrame(frame);}
+    let last=0;addEventListener('mousemove',e=>{const now=Date.now();if(now-last>30){last=now;makeSparkle(e.clientX,e.clientY);}});
+    addEventListener('touchmove',e=>{const t=e.touches[0];if(t)makeSparkle(t.clientX,t.clientY);});
+    [fromInput,toInput,numInput,ytInput].forEach(i=>i.addEventListener('keydown',ev=>{if(ev.key==='Enter')generateBtn.click();}));
+    addEventListener('keydown',e=>{if(e.key.toLowerCase()==='g'&&document.activeElement.tagName.toLowerCase()!=='input'){ generateBtn.click(); }});
+})();
+  </script>
+</body>
+  </html>
